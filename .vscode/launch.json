@@ -1,0 +1,16 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      // サンプルデータ生成スクリプトをブレークポイント付きで実行する。
+      // 生成ロジックを変えて挙動を追いたいときに使う。
+      "name": "Python: サンプルデータ生成スクリプト",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/generate_seed_data.py",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    }
+  ]
+}

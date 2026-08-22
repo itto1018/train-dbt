@@ -12,6 +12,8 @@ dbt (data build tool) を学習するための練習用リポジトリです。
 ```
 train-dbt/
 ├── README.md
+├── train-dbt.code-workspace    # VS Code ワークスペース
+├── .vscode/                    # 推奨拡張・設定・タスク
 ├── scripts/
 │   └── generate_seed_data.py   # サンプルCSVの生成スクリプト（乱数シード固定）
 └── jaffle_shop/                # ★ dbt プロジェクト本体
@@ -155,7 +157,49 @@ uv run dbt run     # モデルを構築
 uv run dbt test    # テストを実行
 ```
 
-### 3-4. 結果を確認する
+### 3-4. VS Code のセットアップ
+
+リポジトリ直下の `train-dbt.code-workspace` を開くと、設定済みの状態で始められます。
+
+```bash
+code train-dbt.code-workspace
+```
+
+初回起動時に推奨拡張機能のインストールを促されるので、すべて入れてください。
+
+| 拡張機能 | 役割 |
+| --- | --- |
+| **dbt Power User** (`innoverio.vscode-dbt-power-user`) | 中核。`ref()` から定義へジャンプ、DAG可視化、モデル単体のプレビュー実行、コンパイル済みSQLの並列表示 |
+| Python (`ms-python.python`) | dbt Power User が依存。`.venv` の選択に使う |
+| YAML (`redhat.vscode-yaml`) | `schema.yml` / `dbt_project.yml` のキー補完とtypo検出 |
+
+拡張機能を入れたら、コマンドパレット（`Cmd+Shift+P`）→ **Python: Select Interpreter** で
+`./.venv/bin/python` を選択してください。dbt Power User はここから dbt 本体を見つけます。
+
+`.vscode/settings.json` で設定していること:
+
+- 統合ターミナルに `DBT_PROFILES_DIR` を自動で通す → **`--profiles-dir .` が不要になる**
+- `models/**/*.sql` を `jinja-sql` として扱う → `{{ ref() }}` が正しくハイライトされる
+- `dbt_project.yml` / `schema.yml` に dbt公式のJSON Schemaを適用 → キー補完が効く
+- `target/` `logs/` `.venv/` を検索対象から除外
+
+#### タスク
+
+`Cmd+Shift+P` → **Tasks: Run Task** から、ターミナルにコマンドを打たずに実行できます。
+
+| タスク | 内容 |
+| --- | --- |
+| **dbt: build** | `Cmd+Shift+B` で一発実行（既定のビルドタスク） |
+| dbt: run / test / seed / compile / debug | 個別実行 |
+| **dbt: 選択モデルとその下流を実行** | 編集中のファイルから `dbt build -s <model>+` を実行。開発中の主力 |
+| dbt: docs serve | DAGをブラウザ表示（http://localhost:8080） |
+| data: サンプルデータを再生成 | `scripts/generate_seed_data.py` を実行 |
+
+`.vscode/launch.json` にはデータ生成スクリプトのデバッグ構成も入れてあります（`F5` で起動）。
+
+---
+
+### 3-5. 結果を確認する
 
 DuckDB CLI が無くても Python から確認できます。
 
@@ -431,6 +475,8 @@ jaffle_shop:
 | `Database Error: table does not exist` | `dbt seed` 未実行。`dbt build` なら seed から実行される |
 | `Runtime Error: IO Error: Could not set lock on file` | 別プロセスが `dev.duckdb` を掴んでいる。DuckDB CLI やPythonのコネクションを閉じる |
 | インストールが依存解決で失敗する | Python が新しすぎる可能性。3.12 で作り直す |
+| dbt Power User が dbt を認識しない | `Cmd+Shift+P` → Python: Select Interpreter で `./.venv/bin/python` を選び、ウィンドウを再読み込みする |
+| VS Code のタスクが `dbt: command not found` になる | `.venv` が未作成。タスク「setup: 依存インストール（uv sync）」を先に実行する |
 | テストが落ちる理由が分からない | `target/compiled/jaffle_shop/models/.../<test名>.sql` に、失敗行を返すSQLがそのまま出ている |
 
 デバッグの基本は **`target/compiled/` の実SQLを見る** ことです。Jinja 展開後の姿を確認すれば大半は解決します。

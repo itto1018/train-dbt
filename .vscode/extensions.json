@@ -1,0 +1,15 @@
+{
+  // VS Code がこのフォルダを開いたときに推奨として提示される拡張機能。
+  "recommendations": [
+    // dbt の中核。ref() のジャンプ、DAG可視化、モデルのプレビュー実行、
+    // コンパイル済みSQLの確認ができる。これだけは必ず入れる。
+    "innoverio.vscode-dbt-power-user",
+
+    // dbt Power User が依存する。仮想環境の選択にも使う。
+    "ms-python.python",
+
+    // schema.yml / dbt_project.yml の補完・検証（yaml.schemas の設定と対で効く）
+    "redhat.vscode-yaml"
+  ],
+  "unwantedRecommendations": []
+}

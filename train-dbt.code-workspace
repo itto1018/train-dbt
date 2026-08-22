@@ -1,0 +1,19 @@
+{
+  "folders": [
+    {
+      "name": "train-dbt",
+      "path": "."
+    }
+  ],
+  "settings": {
+    // ワークスペース固有の設定は .vscode/settings.json に集約している。
+    // フォルダを直接開いた場合も同じ設定が効くようにするため。
+  },
+  "extensions": {
+    "recommendations": [
+      "innoverio.vscode-dbt-power-user",
+      "ms-python.python",
+      "redhat.vscode-yaml"
+    ]
+  }
+}
