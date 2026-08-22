@@ -1,0 +1,10 @@
+# 学習用にプロジェクト直下へ置いている。
+# 実行時は --profiles-dir . を付けるか、DBT_PROFILES_DIR=$(pwd) を設定する。
+# 本来の既定の場所は ~/.dbt/profiles.yml。認証情報を含むためコミットしないこと。
+jaffle_shop:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: dev.duckdb
+      threads: 4

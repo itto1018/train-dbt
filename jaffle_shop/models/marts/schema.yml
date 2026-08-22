@@ -1,0 +1,43 @@
+version: 2
+
+models:
+  - name: fct_orders
+    description: |
+      注文ファクトテーブル。1行 = 1注文。
+      決済金額を支払方法ごとの列に展開済み。
+    columns:
+      - name: order_id
+        description: "注文ID（主キー）"
+        data_tests: [unique, not_null]
+      - name: customer_id
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_customers')
+              field: customer_id
+      - name: amount
+        description: "その注文の決済金額合計（通貨単位）"
+        data_tests: [not_null]
+      - name: status
+        data_tests:
+          - accepted_values:
+              values: ['placed', 'shipped', 'completed', 'return_pending', 'returned']
+
+  - name: dim_customers
+    description: |
+      顧客ディメンション。1行 = 1顧客。
+      注文実績のない顧客も含む（number_of_orders = 0）。
+    columns:
+      - name: customer_id
+        description: "顧客ID（主キー）"
+        data_tests: [unique, not_null]
+      - name: number_of_orders
+        description: "累計注文件数"
+        data_tests: [not_null]
+      - name: lifetime_value
+        description: "累計購入金額（LTV）"
+      - name: customer_segment
+        description: "注文件数に基づく顧客セグメント"
+        data_tests:
+          - accepted_values:
+              values: ['no_purchase', 'new', 'repeat', 'loyal']

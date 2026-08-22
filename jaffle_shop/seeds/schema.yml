@@ -1,0 +1,36 @@
+version: 2
+
+seeds:
+  - name: raw_customers
+    description: "顧客マスタの生データ（CSV）"
+    columns:
+      - name: id
+        description: "顧客ID（主キー）"
+        data_tests: [unique, not_null]
+
+  - name: raw_orders
+    description: "注文の生データ（CSV）"
+    columns:
+      - name: id
+        description: "注文ID（主キー）"
+        data_tests: [unique, not_null]
+      - name: user_id
+        description: "注文した顧客のID"
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('raw_customers')
+              field: id
+
+  - name: raw_payments
+    description: "決済の生データ（CSV）。amount はセント単位。"
+    columns:
+      - name: id
+        description: "決済ID（主キー）"
+        data_tests: [unique, not_null]
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('raw_orders')
+              field: id

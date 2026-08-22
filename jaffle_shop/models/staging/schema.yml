@@ -1,0 +1,50 @@
+version: 2
+
+models:
+  - name: stg_customers
+    description: "顧客のステージングモデル。1行 = 1顧客。"
+    columns:
+      - name: customer_id
+        description: "顧客ID（主キー）"
+        data_tests: [unique, not_null]
+      - name: full_name
+        description: "姓名を連結した表示用の氏名"
+        data_tests: [not_null]
+
+  - name: stg_orders
+    description: "注文のステージングモデル。1行 = 1注文。"
+    columns:
+      - name: order_id
+        description: "注文ID（主キー）"
+        data_tests: [unique, not_null]
+      - name: customer_id
+        description: "注文した顧客のID"
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('stg_customers')
+              field: customer_id
+      - name: status
+        description: "注文ステータス"
+        data_tests:
+          - accepted_values:
+              values: ['placed', 'shipped', 'completed', 'return_pending', 'returned']
+      - name: order_date
+        data_tests: [not_null]
+
+  - name: stg_payments
+    description: "決済のステージングモデル。1行 = 1決済（分割払いは複数行）。"
+    columns:
+      - name: payment_id
+        description: "決済ID（主キー）"
+        data_tests: [unique, not_null]
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('stg_orders')
+              field: order_id
+      - name: payment_method
+        data_tests:
+          - accepted_values:
+              values: ['credit_card', 'bank_transfer', 'coupon', 'gift_card']
