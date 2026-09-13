@@ -13,15 +13,17 @@ models:
         data_tests:
           - not_null
           - relationships:
-              to: ref('dim_customers')
-              field: customer_id
+              arguments:
+                to: ref('dim_customers')
+                field: customer_id
       - name: amount
         description: "その注文の決済金額合計（通貨単位）"
         data_tests: [not_null]
       - name: status
         data_tests:
           - accepted_values:
-              values: ['placed', 'shipped', 'completed', 'return_pending', 'returned']
+              arguments:
+                values: ['placed', 'shipped', 'completed', 'return_pending', 'returned']
 
   - name: dim_customers
     description: |
@@ -40,4 +42,5 @@ models:
         description: "注文件数に基づく顧客セグメント"
         data_tests:
           - accepted_values:
-              values: ['no_purchase', 'new', 'repeat', 'loyal']
+              arguments:
+                values: ['no_purchase', 'new', 'repeat', 'loyal']

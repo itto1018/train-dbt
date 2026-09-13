@@ -19,8 +19,9 @@ seeds:
         data_tests:
           - not_null
           - relationships:
-              to: ref('raw_customers')
-              field: id
+              arguments:
+                to: ref('raw_customers')
+                field: id
 
   - name: raw_payments
     description: "決済の生データ（CSV）。amount はセント単位。"
@@ -32,5 +33,6 @@ seeds:
         data_tests:
           - not_null
           - relationships:
-              to: ref('raw_orders')
-              field: id
+              arguments:
+                to: ref('raw_orders')
+                field: id

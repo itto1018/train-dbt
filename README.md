@@ -130,6 +130,8 @@ dbt --version
 
 ### 3-2. 接続確認
 
+> 動作確認済みバージョン: **dbt-fusion 2.0.0-preview.218**（macOS / DuckDB）
+
 dbt は接続情報を `profiles.yml` に持ちます。本リポジトリでは `jaffle_shop/profiles.yml` に同梱済みです。
 
 ```yaml
@@ -427,19 +429,40 @@ models:
       - name: status
         data_tests:
           - accepted_values:
-              values: ['placed', 'shipped', 'completed', 'return_pending', 'returned']
+              arguments:
+                values: ['placed', 'shipped', 'completed', 'return_pending', 'returned']
       - name: customer_id
         data_tests:
           - relationships:
-              to: ref('stg_customers')
-              field: customer_id
+              arguments:
+                to: ref('stg_customers')
+                field: customer_id
 ```
 
 組み込みテストは `unique` / `not_null` / `accepted_values` / `relationships` の4つ。
 まずはこれを主キーと外部キーに付けるだけで、データ品質はかなり守れます。
 
-> **注意**: `data_tests:` は dbt 1.8 以降のキー名です。`Invalid key: data_tests` と怒られたら
-> dbt が古いので、`tests:` に置換してください（`sed -i '' 's/data_tests:/tests:/' **/schema.yml`）。
+> **v2 での重要な変更点**: テストに渡す引数（`values` / `to` / `field` など）は
+> **`arguments:` の下にネストする**必要があります。
+> ネットの記事や書籍の多くは v1 形式（引数を直下に書く）なので、そのまま写すと
+> `Deprecated test arguments ... (dbt1159)` エラーになります。
+>
+>
+> ```yaml
+> # ❌ v1 形式（v2 ではエラーになる）
+> - relationships:
+>     to: ref('stg_customers')
+>     field: customer_id
+>
+> # ✅ v2 形式
+> - relationships:
+>     arguments:
+>       to: ref('stg_customers')
+>       field: customer_id
+> ```
+>
+> 引数を取らない `unique` / `not_null` はそのままで構いません。
+> 既存プロジェクトの一括変換には [dbt-autofix](https://github.com/dbt-labs/dbt-autofix) が使えます。
 
 ---
 
@@ -455,6 +478,8 @@ dbt seed --full-refresh      # CSVを作り直してロード
 dbt docs generate && dbt docs serve   # DAG・カタログをブラウザで閲覧
 dbt deps                     # packages.yml の依存パッケージ取得
 dbt lint                     # v2 で追加。SQL の静的チェック（v1 の SQLFluff の代替）
+dbt show -s dim_customers    # モデルの中身をターミナルに表示（DuckDB CLI 不要）
+dbt show --inline "select ..."   # 任意のクエリをその場で実行
 ```
 
 > v2 では `--models` / `-m` は廃止され `--select` / `-s` のみになりました。
@@ -546,6 +571,7 @@ jaffle_shop:
 | `Could not find profile named 'jaffle_shop'` | `jaffle_shop/` の外で実行している。v2 はカレントディレクトリを見るので `cd jaffle_shop` するか `--profiles-dir` を付ける |
 | `dbt: command not found` | PATH が通っていない。`exec $SHELL` でシェルを開き直す（curl 導入時は `~/.local/bin`） |
 | `dbt` を叩くと v1 が起動する | v1 が同居している。v2 は `dbtf` で呼び出すか、v1 をアンインストールする |
+| `Deprecated test arguments: [...] (dbt1159)` | v2 ではテスト引数を `arguments:` 配下にネストする必要がある。[6章の注意点](#6-覚えるべきコアな書き方)を参照 |
 | `Invalid key: data_tests` | dbt が 1.8 未満。schema.yml の `data_tests:` を `tests:` に置換する |
 | `Compilation Error: ... depends on a node named ... which was not found` | `ref()` のモデル名タイポ、またはファイル未作成 |
 | `Database Error: table does not exist` | `dbt seed` 未実行。`dbt build` なら seed から実行される |

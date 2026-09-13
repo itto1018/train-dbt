@@ -1,8 +1,12 @@
 target/
 dbt_packages/
+dbt_internal_packages/
 logs/
 *.duckdb
 *.duckdb.wal
+
+# dbt が生成する匿名ID。マシン固有なので共有しない。
+.user.yml
 
 # DuckDB は認証情報を持たないため、この学習用 profiles.yml はコミットしている。
 # BigQuery / Snowflake などに繋ぎ替える際は、必ず以下を有効化して除外すること。

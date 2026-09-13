@@ -22,13 +22,15 @@ models:
         data_tests:
           - not_null
           - relationships:
-              to: ref('stg_customers')
-              field: customer_id
+              arguments:
+                to: ref('stg_customers')
+                field: customer_id
       - name: status
         description: "注文ステータス"
         data_tests:
           - accepted_values:
-              values: ['placed', 'shipped', 'completed', 'return_pending', 'returned']
+              arguments:
+                values: ['placed', 'shipped', 'completed', 'return_pending', 'returned']
       - name: order_date
         data_tests: [not_null]
 
@@ -42,9 +44,11 @@ models:
         data_tests:
           - not_null
           - relationships:
-              to: ref('stg_orders')
-              field: order_id
+              arguments:
+                to: ref('stg_orders')
+                field: order_id
       - name: payment_method
         data_tests:
           - accepted_values:
-              values: ['credit_card', 'bank_transfer', 'coupon', 'gift_card']
+              arguments:
+                values: ['credit_card', 'bank_transfer', 'coupon', 'gift_card']
