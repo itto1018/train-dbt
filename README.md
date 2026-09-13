@@ -5,6 +5,9 @@ dbt (data build tool) を学習するための練習用リポジトリです。
 
 データウェアハウスには **DuckDB** を使います（ローカルファイル1つで完結。クラウドのアカウント・課金は不要）。
 
+> 📚 **体系的な学習教材は [`docs/`](docs/) にあります。**
+> 環境構築が済んだら [docs/README.md](docs/README.md) から読み始めてください。
+
 ---
 
 ## リポジトリ構成
@@ -12,6 +15,7 @@ dbt (data build tool) を学習するための練習用リポジトリです。
 ```
 train-dbt/
 ├── README.md
+├── docs/                       # ★ 学習ドキュメント（14章 + 演習）
 ├── train-dbt.code-workspace    # VS Code ワークスペース
 ├── .vscode/                    # 推奨拡張・設定・タスク
 ├── scripts/
@@ -378,163 +382,48 @@ seeds (CSV)
 
 ---
 
-## 6. 覚えるべきコアな書き方
+## 6. 学習ドキュメント
 
-### モデル参照は必ず `ref()` / `source()`
+**体系的な学習教材は [`docs/`](docs/) にあります。**
+`ref()` の書き方からデータモデリングの設計手順まで、順に読めば自走できる構成です。
 
-```sql
-select * from {{ ref('stg_orders') }}      -- 他のモデル・seed を参照
-select * from {{ source('raw', 'users') }} -- 外部の生テーブルを参照
+```bash
+open docs/README.md
 ```
 
-テーブル名を直書きせず `ref()` を使うことで、dbt が **依存関係（DAG）を自動構築** し、
-実行順序の決定・環境ごとのスキーマ切り替え・影響範囲の特定が可能になります。dbt の最重要ポイントです。
-
-### マテリアライゼーション
-
-| 種類 | 挙動 | 使いどころ |
+| # | ドキュメント | 内容 |
 | --- | --- | --- |
-| `view` | ビューを作る | staging 層、軽い変換 |
-| `table` | 毎回作り直す | marts 層、参照頻度が高いもの |
-| `incremental` | 差分だけ追加/更新 | 大規模ログ、日次追記データ |
-| `ephemeral` | CTEとして埋め込む | 他モデルからのみ使う中間処理 |
+| — | [学習の進め方](docs/README.md) | 到達目標と読む順番 |
+| 01 | [dbt の考え方](docs/01-dbt-concepts.md) | なぜ dbt か、実行時に何が起きているか |
+| 02 | [CLI とノード選択](docs/02-cli-reference.md) | コマンド網羅、`-s` セレクタ完全ガイド |
+| 03 | [モデル](docs/03-models.md) | `ref()` / `source()`、設定の優先順位 |
+| 04 | [マテリアライゼーション](docs/04-materializations.md) | view / table / ephemeral / incremental |
+| 05 | [ソース](docs/05-sources.md) | `source()`、鮮度チェック |
+| 06 | [シードとスナップショット](docs/06-seeds-snapshots.md) | CSV取り込み、SCD Type2 |
+| 07 | [テスト](docs/07-tests.md) ★ | 汎用/単数/ユニットテスト、severity、失敗行の保存 |
+| 08 | [Jinja とマクロ](docs/08-jinja-macros.md) | 制御構文、マクロ、変数、hooks |
+| 09 | [YAML と設定](docs/09-yaml-config.md) | `dbt_project.yml`、設定の階層、パッケージ |
+| 10 | [ドキュメントとリネージ](docs/10-docs-lineage.md) | description、docs ブロック、exposure |
+| 11 | [データモデリング実践](docs/11-data-modeling.md) ★ | 層設計、グレイン、ファクト/ディメンション |
+| 12 | [開発ワークフロー](docs/12-workflow.md) | 環境分け、`state:modified`、CI |
+| 13 | [トラブルシューティング](docs/13-troubleshooting.md) | エラー辞典とデバッグ手順 |
+| 14 | [演習問題](docs/14-exercises.md) ★ | 解答付き。自力で解けたら自走できる |
 
-指定方法は2通り。本リポジトリでは `dbt_project.yml` でディレクトリ単位に指定しています。
+### とりあえず動かしたい人向けの最小セット
 
-```sql
--- モデルファイルの先頭で個別指定
-{{ config(materialized='table') }}
+```bash
+cd jaffle_shop
+
+dbt build                    # seed + run + test を一括
+dbt build -s stg_orders+     # 編集したモデルと下流だけ（日常はこれ）
+dbt compile -s fct_orders    # Jinja 展開後の SQL を確認
+dbt show -s dim_customers    # 中身を確認
+dbt docs generate && dbt docs serve   # DAG をブラウザで見る
 ```
-
-```yaml
-# dbt_project.yml でディレクトリ単位に指定
-models:
-  jaffle_shop:
-    staging:
-      +materialized: view
-```
-
-### テストとドキュメント（schema.yml）
-
-```yaml
-version: 2
-
-models:
-  - name: stg_orders
-    description: "注文のステージングモデル"
-    columns:
-      - name: order_id
-        description: "注文ID（主キー）"
-        data_tests: [unique, not_null]
-      - name: status
-        data_tests:
-          - accepted_values:
-              arguments:
-                values: ['placed', 'shipped', 'completed', 'return_pending', 'returned']
-      - name: customer_id
-        data_tests:
-          - relationships:
-              arguments:
-                to: ref('stg_customers')
-                field: customer_id
-```
-
-組み込みテストは `unique` / `not_null` / `accepted_values` / `relationships` の4つ。
-まずはこれを主キーと外部キーに付けるだけで、データ品質はかなり守れます。
-
-> **v2 での重要な変更点**: テストに渡す引数（`values` / `to` / `field` など）は
-> **`arguments:` の下にネストする**必要があります。
-> ネットの記事や書籍の多くは v1 形式（引数を直下に書く）なので、そのまま写すと
-> `Deprecated test arguments ... (dbt1159)` エラーになります。
->
->
-> ```yaml
-> # ❌ v1 形式（v2 ではエラーになる）
-> - relationships:
->     to: ref('stg_customers')
->     field: customer_id
->
-> # ✅ v2 形式
-> - relationships:
->     arguments:
->       to: ref('stg_customers')
->       field: customer_id
-> ```
->
-> 引数を取らない `unique` / `not_null` はそのままで構いません。
-> 既存プロジェクトの一括変換には [dbt-autofix](https://github.com/dbt-labs/dbt-autofix) が使えます。
 
 ---
 
-## 7. よく使うコマンド
-
-```bash
-dbt debug                    # 接続確認
-dbt compile                  # Jinjaを展開したSQLを target/ に出力（デバッグの起点）
-dbt build                    # seed/run/test/snapshot を依存順に一括
-dbt run                      # 全モデル実行
-dbt test                     # テストのみ実行
-dbt seed --full-refresh      # CSVを作り直してロード
-dbt docs generate && dbt docs serve   # DAG・カタログをブラウザで閲覧
-dbt deps                     # packages.yml の依存パッケージ取得
-dbt lint                     # v2 で追加。SQL の静的チェック（v1 の SQLFluff の代替）
-dbt show -s dim_customers    # モデルの中身をターミナルに表示（DuckDB CLI 不要）
-dbt show --inline "select ..."   # 任意のクエリをその場で実行
-```
-
-> v2 では `--models` / `-m` は廃止され `--select` / `-s` のみになりました。
-> 古い記事のコマンドをそのまま打つとエラーになります。
-
-### `-s`（`--select`）は必ず覚える
-
-```bash
-dbt run -s stg_orders        # そのモデルだけ
-dbt run -s stg_orders+       # そのモデルと下流すべて
-dbt run -s +fct_orders       # そのモデルと上流すべて
-dbt run -s +fct_orders+      # 上流も下流も
-dbt run -s staging           # staging ディレクトリ配下すべて
-dbt run -s marts.*           # marts 配下すべて
-dbt build -s state:modified+ # 変更したモデルと下流だけ（CIで多用）
-dbt test -s dim_customers    # 特定モデルのテストだけ
-```
-
-開発中に毎回フル実行するのは時間の無駄なので、この記法で範囲を絞るのが基本です。
-
----
-
-## 8. 学習ロードマップ
-
-- [ ] **Step 1**: 環境構築。`dbt debug` → `dbt build` が全部グリーンになる
-- [ ] **Step 2**: `dbt docs serve` で DAG を眺め、`ref()` と矢印の対応を確認する
-- [ ] **Step 3**: `target/compiled/` を開き、Jinja が展開された実SQLを読む
-- [ ] **Step 4**: `stg_orders` に列を1つ足して `dbt run -s stg_orders+` で下流まで反映させる
-- [ ] **Step 5**: わざとテストを壊す（例: `accepted_values` から `shipped` を消す）→ 失敗ログの読み方を覚える
-- [ ] **Step 6**: 自分でモデルを1本追加する（例: `fct_monthly_revenue`。`analyses/monthly_revenue.sql` が下敷きになる）
-- [ ] **Step 7**: `packages.yml` で dbt_utils を導入し、`dbt_utils.unique_combination_of_columns` などを試す
-- [ ] **Step 8**: `fct_orders` を `incremental` に変え、`is_incremental()` の分岐を書く
-- [ ] **Step 9**: `snapshots/` で SCD Type2（履歴保持）を試す
-- [ ] **Step 10**: `profiles.yml` の `type:` を BigQuery などに変え、同じモデルが動くことを確認する
-
-### dbt_utils の導入（Step 7）
-
-`jaffle_shop/packages.yml` を作成:
-
-```yaml
-packages:
-  - package: dbt-labs/dbt_utils
-    version: [">=1.1.0", "<2.0.0"]
-```
-
-```bash
-dbt deps
-```
-
-> パッケージが v2 に対応しているかは [dbt package hub](https://hub.getdbt.com/) の
-> v2 バッジで確認してください。未対応のパッケージは Fusion では動きません。
-
----
-
-## 9. 別のデータウェアハウスに繋ぐ場合
+## 7. 別のデータウェアハウスに繋ぐ場合
 
 dbt v2 では主要なアダプタが**バイナリに同梱**されています。
 インストール作業は不要で、`profiles.yml` の `type:` を書き換えるだけで切り替わります。
@@ -564,14 +453,14 @@ jaffle_shop:
 
 ---
 
-## 10. トラブルシューティング
+## 8. トラブルシューティング
 
 | 症状 | 原因と対処 |
 | --- | --- |
 | `Could not find profile named 'jaffle_shop'` | `jaffle_shop/` の外で実行している。v2 はカレントディレクトリを見るので `cd jaffle_shop` するか `--profiles-dir` を付ける |
 | `dbt: command not found` | PATH が通っていない。`exec $SHELL` でシェルを開き直す（curl 導入時は `~/.local/bin`） |
 | `dbt` を叩くと v1 が起動する | v1 が同居している。v2 は `dbtf` で呼び出すか、v1 をアンインストールする |
-| `Deprecated test arguments: [...] (dbt1159)` | v2 ではテスト引数を `arguments:` 配下にネストする必要がある。[6章の注意点](#6-覚えるべきコアな書き方)を参照 |
+| `Deprecated test arguments: [...] (dbt1159)` | v2 ではテスト引数を `arguments:` 配下にネストする必要がある。[docs/07-tests.md](docs/07-tests.md)を参照 |
 | `Invalid key: data_tests` | dbt が 1.8 未満。schema.yml の `data_tests:` を `tests:` に置換する |
 | `Compilation Error: ... depends on a node named ... which was not found` | `ref()` のモデル名タイポ、またはファイル未作成 |
 | `Database Error: table does not exist` | `dbt seed` 未実行。`dbt build` なら seed から実行される |
@@ -584,9 +473,12 @@ jaffle_shop:
 デバッグの基本は **`target/compiled/` の実SQLを見る** ことです。Jinja 展開後の姿を確認すれば大半は解決します。
 ログは `logs/dbt.log`。
 
+> より詳しいエラー辞典・切り分け手順は [docs/13-troubleshooting.md](docs/13-troubleshooting.md) を参照してください。
+> 「数字が合わない」の調査手順もそちらにあります。
+
 ---
 
-## 11. 参考リンク
+## 9. 参考リンク
 
 - dbt 公式ドキュメント: https://docs.getdbt.com/
 - dbt v2 / Fusion とは: https://docs.getdbt.com/docs/fusion/about-fusion
