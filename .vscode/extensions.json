@@ -1,15 +1,20 @@
 {
   // VS Code がこのフォルダを開いたときに推奨として提示される拡張機能。
   "recommendations": [
-    // dbt の中核。ref() のジャンプ、DAG可視化、モデルのプレビュー実行、
-    // コンパイル済みSQLの確認ができる。これだけは必ず入れる。
-    "innoverio.vscode-dbt-power-user",
-
-    // dbt Power User が依存する。仮想環境の選択にも使う。
-    "ms-python.python",
+    // dbt Labs 公式拡張。Fusion エンジン専用。
+    // ref() のジャンプ、列レベルリネージ、補完、保存前のインラインエラー検出、
+    // モデルのプレビュー実行ができる。初回起動時に dbt LSP を自動取得する。
+    "dbtLabsInc.dbt",
 
     // schema.yml / dbt_project.yml の補完・検証（yaml.schemas の設定と対で効く）
-    "redhat.vscode-yaml"
+    "redhat.vscode-yaml",
+
+    // scripts/generate_seed_data.py の実行・デバッグ用。dbt 本体には不要。
+    "ms-python.python"
   ],
-  "unwantedRecommendations": []
+  "unwantedRecommendations": [
+    // v1（Python版 dbt Core）向けのサードパーティ拡張。
+    // 本リポジトリは Fusion を使うため、公式拡張と機能が重複する。
+    "innoverio.vscode-dbt-power-user"
+  ]
 }

@@ -1,32 +1,14 @@
 {
-  // ---- Python / 仮想環境 --------------------------------------------------
-  // `uv add dbt-duckdb` で作られる .venv を既定のインタプリタにする。
-  // dbt Power User はここから dbt 本体を見つける。
-  "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python",
-
   // ---- dbt ----------------------------------------------------------------
-  // profiles.yml をプロジェクト直下に置いているため、統合ターミナルで
-  // --profiles-dir を毎回打たなくて済むように環境変数を通す。
+  // dbt v2 は profiles.yml を「カレントディレクトリ → ホーム」の順で探すため、
+  // jaffle_shop/ で実行する限り設定は不要。
+  // ただしリポジトリ直下のターミナルから実行しても動くよう、明示的に通しておく。
+  //（v2 の環境変数名は DBT_PROFILES_DIR ではなく DBT_ENGINE_PROFILES_DIR）
   "terminal.integrated.env.osx": {
-    "DBT_PROFILES_DIR": "${workspaceFolder}/jaffle_shop"
+    "DBT_ENGINE_PROFILES_DIR": "${workspaceFolder}/jaffle_shop"
   },
   "terminal.integrated.env.linux": {
-    "DBT_PROFILES_DIR": "${workspaceFolder}/jaffle_shop"
-  },
-
-  // dbt Power User 用。上と同じ場所を拡張機能側にも教える。
-  "dbt.profilesDirOverride": "${workspaceFolder}/jaffle_shop",
-
-  // ---- ファイルの言語判定 --------------------------------------------------
-  // models 配下の .sql は素のSQLではなく Jinja 入りSQL。
-  // jinja-sql にすることで {{ ref() }} が正しくハイライト・補完される。
-  //（jinja-sql は dbt Power User が提供する言語ID）
-  "files.associations": {
-    "**/models/**/*.sql": "jinja-sql",
-    "**/macros/**/*.sql": "jinja-sql",
-    "**/analyses/**/*.sql": "jinja-sql",
-    "**/tests/**/*.sql": "jinja-sql",
-    "**/snapshots/**/*.sql": "jinja-sql"
+    "DBT_ENGINE_PROFILES_DIR": "${workspaceFolder}/jaffle_shop"
   },
 
   // ---- YAML 補完 -----------------------------------------------------------
@@ -66,12 +48,11 @@
   },
 
   // ---- エディタ -------------------------------------------------------------
+  // .sql の言語判定は dbt 公式拡張に任せる（Jinja入りSQLを自前で解釈するため、
+  // files.associations で別の言語IDを強制しない）。
   "files.trimTrailingWhitespace": true,
   "files.insertFinalNewline": true,
   "[sql]": {
-    "editor.tabSize": 4
-  },
-  "[jinja-sql]": {
     "editor.tabSize": 4
   }
 }

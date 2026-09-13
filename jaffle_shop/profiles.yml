@@ -1,6 +1,7 @@
-# 学習用にプロジェクト直下へ置いている。
-# 実行時は --profiles-dir . を付けるか、DBT_PROFILES_DIR=$(pwd) を設定する。
-# 本来の既定の場所は ~/.dbt/profiles.yml。認証情報を含むためコミットしないこと。
+# dbt v2 は profiles.yml を「カレントディレクトリ → ホームディレクトリ」の順に探すため、
+# このディレクトリ（jaffle_shop/）で dbt を実行すれば自動的に読み込まれる。
+# 別の場所に置く場合は --profiles-dir か環境変数 DBT_ENGINE_PROFILES_DIR を使う。
+# DuckDB は認証情報を持たないためコミットしているが、他のDWHでは必ず .gitignore すること。
 jaffle_shop:
   target: dev
   outputs:

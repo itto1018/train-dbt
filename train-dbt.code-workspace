@@ -11,9 +11,9 @@
   },
   "extensions": {
     "recommendations": [
-      "innoverio.vscode-dbt-power-user",
-      "ms-python.python",
-      "redhat.vscode-yaml"
+      "dbtLabsInc.dbt",
+      "redhat.vscode-yaml",
+      "ms-python.python"
     ]
   }
 }

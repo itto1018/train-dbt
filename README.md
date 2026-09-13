@@ -45,67 +45,92 @@ SQL で書いた `SELECT` 文を、依存関係を解決しながら
 
 いわゆる ELT の **T（Transform）** を担うレイヤーです。
 
-- **dbt Core**: OSS の CLI。ローカルで動く。本リポジトリで使うのはこちら。
-- **dbt Cloud**: SaaS 版。Web IDE・スケジューラ・CI が付属。
+### 製品ラインナップ
+
+かつては「dbt Core（OSS CLI）と dbt Cloud（SaaS）の二択」でしたが、現在は次の構成になっています。
+dbt Cloud は **dbt Platform** に名称変更され、エンジン自体も Python から Rust へ刷新されました。
+
+| | 位置づけ | 実体 |
+| --- | --- | --- |
+| **dbt Core** | 無償・OSSのCLIランタイム。ローカルで動く | dbt v2 では Rust製、Apache 2.0 |
+| **dbt Fusion** | Core と同じRustエンジンの拡張ディストリビューション。既定のインストール対象 | SQL構文解析・列レベルリネージ・エディタ上での即時エラー検出などを追加。一部機能は無料アカウントのサインインや有償プランで解放される |
+| **dbt Platform** | SaaS（旧 dbt Cloud） | スケジューラ・CI/CD・ドキュメントホスティング・監視/アラート。v1 と v2 の両方を実行できる |
+
+### dbt v1 と dbt v2
+
+| | dbt v1（従来） | dbt v2（現行） |
+| --- | --- | --- |
+| エンジン | Python | **Rust**（Fusion エンジン） |
+| インストール | `pip install dbt-core dbt-<adapter>` | `brew install dbt-labs/dbt/dbt` など。**既定は Fusion** |
+| アダプタ | データウェアハウスごとに pip で追加 | 主要なものはバイナリに同梱。DuckDB も**内蔵**（初回利用時にドライバを自動取得） |
+| SQLの扱い | Jinjaを展開して文字列として渡すだけ（**SQLの中身は理解しない**） | SQLを構文解析して理解する。列レベルリネージや型チェックが可能 |
+
+`ref()` やモデルの書き方といった**プロジェクトの書式は v1 と v2 で共通**なので、
+本リポジトリで学ぶモデルの書き方はそのまま通用します。
+
+> **本リポジトリは dbt Fusion（dbt v2）を使います。**
+> Fusion エンジン自体の利用は無料です。DuckDB アダプタは v2 に内蔵されているため、
+> Python も仮想環境もアダプタの追加インストールも不要で、バイナリ1本で完結します。
+>
+> なお VS Code 拡張の高度な機能（列レベルリネージ等）は、14日間の試用後に
+> **無料の dbt Platform アカウントでのサインイン**が必要になります（無料のまま継続利用できます）。
+> CLI での `dbt build` / `dbt test` はサインインなしで動きます。
 
 ---
 
 ## 2. 前提ツール
 
+dbt v2 は単体バイナリなので、前提はほとんどありません。
+
 | ツール | 用途 | 確認コマンド |
 | --- | --- | --- |
-| Python 3.10〜3.12 | dbt 本体の実行 | `python3 --version` |
-| uv | Python 環境・依存管理（推奨） | `uv --version` |
+| Homebrew | dbt のインストール（推奨。無くても curl で入る） | `brew --version` |
 | git | バージョン管理 | `git --version` |
+| Python 3 | サンプルデータ生成スクリプトの実行のみ。**dbt 本体には不要** | `python3 --version` |
 
-uv が未インストールの場合:
-
-```bash
-brew install uv
-# または
-curl -LsSf https://astral.sh/uv/install.sh | sh
-```
-
-> Python 3.13 以降はアダプタが未対応のことがあるため、まずは 3.12 が無難です。
+> Python は macOS に標準で入っているもので十分です（生成スクリプトは標準ライブラリのみ使用）。
+> dbt v1 と違い、仮想環境の作成やアダプタの pip インストールは必要ありません。
 
 ---
 
 ## 3. 環境構築
 
-### 3-1. 依存インストール
+### 3-1. dbt のインストール
+
+dbt v2（Fusion）は **Rust製の単体バイナリ**です。Python の仮想環境も、
+データウェアハウスごとのアダプタの追加インストールも必要ありません。
 
 ```bash
-cd ~/Development/train-dbt
-
-# uv プロジェクトを初期化（pyproject.toml と .venv を作成）
-uv init --name train-dbt --python 3.12 --no-workspace
-
-# dbt 本体 + DuckDB アダプタを追加
-#（dbt-duckdb を入れると dbt-core も一緒に入る）
-uv add dbt-duckdb
-
-# 確認: Core と Plugins: duckdb の両方が出れば成功
-uv run dbt --version
+# Homebrew（推奨）
+brew tap dbt-labs/dbt
+brew install dbt-labs/dbt/dbt
 ```
 
 <details>
-<summary>uv を使わず venv + pip で構築する場合</summary>
+<summary>Homebrew を使わない場合</summary>
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install --upgrade pip
-pip install dbt-duckdb
+# インストーラスクリプト（~/.local/bin/dbt に入り、PATH も通る）
+curl -fsSL https://public.cdn.getdbt.com/fs/install/install.sh | sh -s -- --update
+
+# PATH を反映するためシェルを開き直す
+exec $SHELL
+```
+
+アップデートは `dbt system update`（Homebrew なら `brew upgrade dbt`）で行います。
+</details>
+
+```bash
+# 確認
 dbt --version
 ```
 
-以降のコマンドは `uv run` を外して実行してください。
-</details>
+> **既に dbt v1 が入っている場合**、`dbt` コマンドが競合することがあります。
+> その場合 v2 は `dbtf` というエイリアスで呼び出せます。
 
 ### 3-2. 接続確認
 
-dbt は接続情報を `profiles.yml` に持ちます。本来の既定の置き場所は `~/.dbt/profiles.yml` ですが、
-学習用に分かりやすいよう `jaffle_shop/profiles.yml` へ同梱してあります。
+dbt は接続情報を `profiles.yml` に持ちます。本リポジトリでは `jaffle_shop/profiles.yml` に同梱済みです。
 
 ```yaml
 # jaffle_shop/profiles.yml
@@ -118,25 +143,48 @@ jaffle_shop:            # ← dbt_project.yml の profile: と一致させる必
       threads: 4
 ```
 
-プロジェクト直下の profiles.yml を使うため、`--profiles-dir .` を付けて実行します。
+**dbt v2 は profiles.yml をカレントディレクトリ → ホームディレクトリの順に探す**ため、
+プロジェクトディレクトリで実行するだけで見つかります。オプション指定は不要です。
 
 ```bash
 cd jaffle_shop
-uv run dbt debug --profiles-dir .
+dbt debug
 ```
 
 `All checks passed!` と出れば環境構築は完了です。
 
-毎回オプションを打つのが面倒なら環境変数を設定してください（以降の例はこれを前提に `--profiles-dir` を省略します）。
+<details>
+<summary>profiles.yml を別の場所に置きたい場合</summary>
 
 ```bash
-export DBT_PROFILES_DIR=$(pwd)
+dbt debug --profiles-dir /path/to/dir
+# または環境変数（v2 は DBT_PROFILES_DIR ではなくこちら）
+export DBT_ENGINE_PROFILES_DIR=/path/to/dir
 ```
+</details>
+
+<details>
+<summary>dbt v1（Python版）で動かしたい場合</summary>
+
+DuckDB アダプタは v2 では Beta のため、`dbt-duckdb`（v1）にある一部機能は未対応です。
+v1 を使いたい場合は次の手順になります。
+
+```bash
+cd ~/Development/train-dbt
+uv init --name train-dbt --python 3.12 --no-workspace
+uv add dbt-duckdb
+cd jaffle_shop
+uv run dbt debug --profiles-dir .
+```
+
+以降のコマンドはすべて `uv run` を前置し、`--profiles-dir .`（または `DBT_PROFILES_DIR`）を付けてください。
+モデルや `schema.yml` の書式は v1 / v2 共通なので、プロジェクトのファイルは変更不要です。
+</details>
 
 ### 3-3. 最初の実行
 
 ```bash
-uv run dbt build
+dbt build
 ```
 
 `dbt build` は **seed → run → test** を依存順に一括実行します。
@@ -152,9 +200,9 @@ uv run dbt build
 ステップごとに動きを見たい場合はこちら。
 
 ```bash
-uv run dbt seed    # CSV をテーブルとしてロード
-uv run dbt run     # モデルを構築
-uv run dbt test    # テストを実行
+dbt seed    # CSV をテーブルとしてロード
+dbt run     # モデルを構築
+dbt test    # テストを実行
 ```
 
 ### 3-4. VS Code のセットアップ
@@ -169,17 +217,24 @@ code train-dbt.code-workspace
 
 | 拡張機能 | 役割 |
 | --- | --- |
-| **dbt Power User** (`innoverio.vscode-dbt-power-user`) | 中核。`ref()` から定義へジャンプ、DAG可視化、モデル単体のプレビュー実行、コンパイル済みSQLの並列表示 |
-| Python (`ms-python.python`) | dbt Power User が依存。`.venv` の選択に使う |
+| **dbt** (`dbtLabsInc.dbt`) | dbt Labs 公式。Fusion エンジン専用。`ref()` のジャンプ、列レベルリネージ、補完、**保存前のインラインエラー検出**、モデルのプレビュー実行 |
 | YAML (`redhat.vscode-yaml`) | `schema.yml` / `dbt_project.yml` のキー補完とtypo検出 |
+| Python (`ms-python.python`) | サンプルデータ生成スクリプトの実行・デバッグ用（dbt には不要） |
 
-拡張機能を入れたら、コマンドパレット（`Cmd+Shift+P`）→ **Python: Select Interpreter** で
-`./.venv/bin/python` を選択してください。dbt Power User はここから dbt 本体を見つけます。
+公式拡張は初回起動時に dbt Language Server (LSP) を自動ダウンロードし、
+`~/.local/bin/dbt` にある dbt v2 バイナリを自動で見つけます。
+ステータスバーに **dbt Extension** と表示されれば有効化成功です。
+
+> **サインインについて**: 拡張機能は登録なしで **14日間**使えます。
+> その後も使い続けるには無料の dbt Platform アカウントでのサインインが必要です（無料のまま継続できます）。
+> CLI（`dbt build` など）はサインインなしで制限なく動きます。
+>
+> なお公式拡張は **Fusion エンジン専用**で、dbt v1（Python版 Core）では動作しません。
+> v1 を使う場合はサードパーティの Power User 拡張（`innoverio.vscode-dbt-power-user`）が選択肢になります。
 
 `.vscode/settings.json` で設定していること:
 
-- 統合ターミナルに `DBT_PROFILES_DIR` を自動で通す → **`--profiles-dir .` が不要になる**
-- `models/**/*.sql` を `jinja-sql` として扱う → `{{ ref() }}` が正しくハイライトされる
+- 統合ターミナルに `DBT_ENGINE_PROFILES_DIR` を通す → どのディレクトリからでも profiles.yml が見つかる
 - `dbt_project.yml` / `schema.yml` に dbt公式のJSON Schemaを適用 → キー補完が効く
 - `target/` `logs/` `.venv/` を検索対象から除外
 
@@ -192,7 +247,8 @@ code train-dbt.code-workspace
 | **dbt: build** | `Cmd+Shift+B` で一発実行（既定のビルドタスク） |
 | dbt: run / test / seed / compile / debug | 個別実行 |
 | **dbt: 選択モデルとその下流を実行** | 編集中のファイルから `dbt build -s <model>+` を実行。開発中の主力 |
-| dbt: docs serve | DAGをブラウザ表示（http://localhost:8080） |
+| dbt: lint | v2 で追加された linter（v1 の SQLFluff の代替） |
+| dbt: docs serve | DAGをブラウザ表示 |
 | data: サンプルデータを再生成 | `scripts/generate_seed_data.py` を実行 |
 
 `.vscode/launch.json` にはデータ生成スクリプトのデバッグ構成も入れてあります（`F5` で起動）。
@@ -201,23 +257,34 @@ code train-dbt.code-workspace
 
 ### 3-5. 結果を確認する
 
-DuckDB CLI が無くても Python から確認できます。
-
-```bash
-uv run python -c "
-import duckdb
-con = duckdb.connect('dev.duckdb', read_only=True)
-print(con.sql('show all tables'))
-print(con.sql('select * from dim_customers order by lifetime_value desc limit 10'))
-"
-```
-
-DuckDB CLI を入れておくと対話的に触れて便利です。
+構築されたテーブルは DuckDB CLI で直接のぞけます。
 
 ```bash
 brew install duckdb
+
+duckdb dev.duckdb -c "show all tables"
+duckdb dev.duckdb -c "select * from dim_customers order by lifetime_value desc limit 10"
 duckdb dev.duckdb -c "select customer_segment, count(*), sum(lifetime_value) from dim_customers group by 1"
 ```
+
+VS Code 公式拡張を入れていれば、モデルファイルを開いた状態で
+**プレビュー実行**すると結果がエディタ内に表示されます（CLI を叩く必要がありません）。
+
+<details>
+<summary>Python から確認する場合</summary>
+
+dbt v2 本体は Python を使わないため、DuckDB の Python パッケージは別途必要です。
+
+```bash
+pip install duckdb
+
+python3 -c "
+import duckdb
+con = duckdb.connect('dev.duckdb', read_only=True)
+print(con.sql('show all tables'))
+"
+```
+</details>
 
 ---
 
@@ -269,7 +336,7 @@ duckdb dev.duckdb -c "select customer_segment, count(*), sum(lifetime_value) fro
 ```bash
 # 件数を変えたい場合は scripts/generate_seed_data.py の N_CUSTOMERS / N_ORDERS を編集
 python3 scripts/generate_seed_data.py
-cd jaffle_shop && uv run dbt seed --full-refresh
+cd jaffle_shop && dbt seed --full-refresh
 ```
 
 ---
@@ -379,27 +446,31 @@ models:
 ## 7. よく使うコマンド
 
 ```bash
-uv run dbt debug                    # 接続確認
-uv run dbt compile                  # Jinjaを展開したSQLを target/ に出力（デバッグの起点）
-uv run dbt build                    # seed/run/test/snapshot を依存順に一括
-uv run dbt run                      # 全モデル実行
-uv run dbt test                     # テストのみ実行
-uv run dbt seed --full-refresh      # CSVを作り直してロード
-uv run dbt docs generate && uv run dbt docs serve   # DAG・カタログをブラウザで閲覧
-uv run dbt deps                     # packages.yml の依存パッケージ取得
+dbt debug                    # 接続確認
+dbt compile                  # Jinjaを展開したSQLを target/ に出力（デバッグの起点）
+dbt build                    # seed/run/test/snapshot を依存順に一括
+dbt run                      # 全モデル実行
+dbt test                     # テストのみ実行
+dbt seed --full-refresh      # CSVを作り直してロード
+dbt docs generate && dbt docs serve   # DAG・カタログをブラウザで閲覧
+dbt deps                     # packages.yml の依存パッケージ取得
+dbt lint                     # v2 で追加。SQL の静的チェック（v1 の SQLFluff の代替）
 ```
+
+> v2 では `--models` / `-m` は廃止され `--select` / `-s` のみになりました。
+> 古い記事のコマンドをそのまま打つとエラーになります。
 
 ### `-s`（`--select`）は必ず覚える
 
 ```bash
-uv run dbt run -s stg_orders        # そのモデルだけ
-uv run dbt run -s stg_orders+       # そのモデルと下流すべて
-uv run dbt run -s +fct_orders       # そのモデルと上流すべて
-uv run dbt run -s +fct_orders+      # 上流も下流も
-uv run dbt run -s staging           # staging ディレクトリ配下すべて
-uv run dbt run -s marts.*           # marts 配下すべて
-uv run dbt build -s state:modified+ # 変更したモデルと下流だけ（CIで多用）
-uv run dbt test -s dim_customers    # 特定モデルのテストだけ
+dbt run -s stg_orders        # そのモデルだけ
+dbt run -s stg_orders+       # そのモデルと下流すべて
+dbt run -s +fct_orders       # そのモデルと上流すべて
+dbt run -s +fct_orders+      # 上流も下流も
+dbt run -s staging           # staging ディレクトリ配下すべて
+dbt run -s marts.*           # marts 配下すべて
+dbt build -s state:modified+ # 変更したモデルと下流だけ（CIで多用）
+dbt test -s dim_customers    # 特定モデルのテストだけ
 ```
 
 開発中に毎回フル実行するのは時間の無駄なので、この記法で範囲を絞るのが基本です。
@@ -417,7 +488,7 @@ uv run dbt test -s dim_customers    # 特定モデルのテストだけ
 - [ ] **Step 7**: `packages.yml` で dbt_utils を導入し、`dbt_utils.unique_combination_of_columns` などを試す
 - [ ] **Step 8**: `fct_orders` を `incremental` に変え、`is_incremental()` の分岐を書く
 - [ ] **Step 9**: `snapshots/` で SCD Type2（履歴保持）を試す
-- [ ] **Step 10**: BigQuery や Snowflake のアダプタに差し替え、同じモデルが動くことを確認する
+- [ ] **Step 10**: `profiles.yml` の `type:` を BigQuery などに変え、同じモデルが動くことを確認する
 
 ### dbt_utils の導入（Step 7）
 
@@ -430,20 +501,24 @@ packages:
 ```
 
 ```bash
-uv run dbt deps
+dbt deps
 ```
+
+> パッケージが v2 に対応しているかは [dbt package hub](https://hub.getdbt.com/) の
+> v2 バッジで確認してください。未対応のパッケージは Fusion では動きません。
 
 ---
 
 ## 9. 別のデータウェアハウスに繋ぐ場合
 
-アダプタを入れ替えるだけで、モデルの SQL はほぼそのまま使えます。
+dbt v2 では主要なアダプタが**バイナリに同梱**されています。
+インストール作業は不要で、`profiles.yml` の `type:` を書き換えるだけで切り替わります。
+初回利用時に必要なドライバが自動でダウンロードされます。
 
-```bash
-uv add dbt-bigquery     # BigQuery
-uv add dbt-snowflake    # Snowflake
-uv add dbt-postgres     # PostgreSQL
-```
+対応している主なもの: Snowflake / BigQuery / Databricks / Redshift / DuckDB /
+ClickHouse / Spark / SQL Server / Salesforce
+
+> v1 の場合はアダプタごとに `uv add dbt-bigquery` のような追加インストールが必要でした。
 
 BigQuery の `profiles.yml` 例:
 
@@ -468,15 +543,16 @@ jaffle_shop:
 
 | 症状 | 原因と対処 |
 | --- | --- |
-| `Could not find profile named 'jaffle_shop'` | `--profiles-dir .` を付け忘れ、または `DBT_PROFILES_DIR` 未設定 |
-| `dbt: command not found` | 仮想環境が無効。`uv run dbt ...` を使うか `source .venv/bin/activate` |
+| `Could not find profile named 'jaffle_shop'` | `jaffle_shop/` の外で実行している。v2 はカレントディレクトリを見るので `cd jaffle_shop` するか `--profiles-dir` を付ける |
+| `dbt: command not found` | PATH が通っていない。`exec $SHELL` でシェルを開き直す（curl 導入時は `~/.local/bin`） |
+| `dbt` を叩くと v1 が起動する | v1 が同居している。v2 は `dbtf` で呼び出すか、v1 をアンインストールする |
 | `Invalid key: data_tests` | dbt が 1.8 未満。schema.yml の `data_tests:` を `tests:` に置換する |
 | `Compilation Error: ... depends on a node named ... which was not found` | `ref()` のモデル名タイポ、またはファイル未作成 |
 | `Database Error: table does not exist` | `dbt seed` 未実行。`dbt build` なら seed から実行される |
 | `Runtime Error: IO Error: Could not set lock on file` | 別プロセスが `dev.duckdb` を掴んでいる。DuckDB CLI やPythonのコネクションを閉じる |
-| インストールが依存解決で失敗する | Python が新しすぎる可能性。3.12 で作り直す |
-| dbt Power User が dbt を認識しない | `Cmd+Shift+P` → Python: Select Interpreter で `./.venv/bin/python` を選び、ウィンドウを再読み込みする |
-| VS Code のタスクが `dbt: command not found` になる | `.venv` が未作成。タスク「setup: 依存インストール（uv sync）」を先に実行する |
+| VS Code 拡張が有効にならない | ステータスバーに dbt Extension が出るか確認。dbt プロジェクトがワークスペースに含まれている必要がある |
+| 拡張の高度な機能が14日で止まった | 無料の dbt Platform アカウントでサインインすると継続できる。CLI は影響を受けない |
+| DuckDB の拡張機能（httpfs 等）が使えない | v2 同梱ドライバは拡張機能に非対応。`dbc` でのドライバ導入が必要 |
 | テストが落ちる理由が分からない | `target/compiled/jaffle_shop/models/.../<test名>.sql` に、失敗行を返すSQLがそのまま出ている |
 
 デバッグの基本は **`target/compiled/` の実SQLを見る** ことです。Jinja 展開後の姿を確認すれば大半は解決します。
@@ -487,8 +563,12 @@ jaffle_shop:
 ## 11. 参考リンク
 
 - dbt 公式ドキュメント: https://docs.getdbt.com/
+- dbt v2 / Fusion とは: https://docs.getdbt.com/docs/fusion/about-fusion
+- dbt のインストール（v2）: https://docs.getdbt.com/docs/local/install-dbt
+- DuckDB セットアップ（v2 内蔵アダプタ）: https://docs.getdbt.com/docs/local/connect-data-platform/duckdb-setup
 - dbt Fundamentals（無料コース）: https://learn.getdbt.com/
 - ベストプラクティスガイド: https://docs.getdbt.com/best-practices
-- dbt-duckdb アダプタ: https://github.com/duckdb/dbt-duckdb
+- dbt-duckdb アダプタ（v1 用。v2 では内蔵）: https://github.com/duckdb/dbt-duckdb
+- dbt VS Code 拡張: https://docs.getdbt.com/docs/install-dbt-extension
 - dbt_utils パッケージ: https://hub.getdbt.com/dbt-labs/dbt_utils/latest/
 - 本家 jaffle_shop（本リポジトリのモデルはこれを参考にしています）: https://github.com/dbt-labs/jaffle_shop

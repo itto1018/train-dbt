@@ -2,11 +2,9 @@
   "version": "2.0.0",
   // Cmd+Shift+P → "Tasks: Run Task" から実行する。
   // 既定のビルドタスク（dbt build）は Cmd+Shift+B で一発実行できる。
+  // dbt v2 は profiles.yml をカレントディレクトリから探すため cwd の指定が重要。
   "options": {
-    "cwd": "${workspaceFolder}/jaffle_shop",
-    "env": {
-      "DBT_PROFILES_DIR": "${workspaceFolder}/jaffle_shop"
-    }
+    "cwd": "${workspaceFolder}/jaffle_shop"
   },
   "presentation": {
     "reveal": "always",
@@ -17,7 +15,7 @@
     {
       "label": "dbt: build (seed + run + test)",
       "type": "shell",
-      "command": "uv run dbt build",
+      "command": "dbt build",
       "group": {
         "kind": "build",
         "isDefault": true
@@ -27,14 +25,14 @@
     {
       "label": "dbt: run",
       "type": "shell",
-      "command": "uv run dbt run",
+      "command": "dbt run",
       "group": "build",
       "problemMatcher": []
     },
     {
       "label": "dbt: test",
       "type": "shell",
-      "command": "uv run dbt test",
+      "command": "dbt test",
       "group": {
         "kind": "test",
         "isDefault": true
@@ -44,49 +42,46 @@
     {
       "label": "dbt: seed (--full-refresh)",
       "type": "shell",
-      "command": "uv run dbt seed --full-refresh",
+      "command": "dbt seed --full-refresh",
       "problemMatcher": []
     },
     {
       "label": "dbt: 選択モデルとその下流を実行",
       "detail": "編集中のファイル名からモデルを特定し `-s <model>+` で実行する",
       "type": "shell",
-      "command": "uv run dbt build -s ${fileBasenameNoExtension}+",
+      "command": "dbt build -s ${fileBasenameNoExtension}+",
       "problemMatcher": []
     },
     {
       "label": "dbt: compile（Jinja展開後のSQLを出力）",
       "type": "shell",
-      "command": "uv run dbt compile",
+      "command": "dbt compile",
+      "problemMatcher": []
+    },
+    {
+      "label": "dbt: lint（v2 の静的チェック）",
+      "type": "shell",
+      "command": "dbt lint",
       "problemMatcher": []
     },
     {
       "label": "dbt: debug（接続確認）",
       "type": "shell",
-      "command": "uv run dbt debug",
+      "command": "dbt debug",
       "problemMatcher": []
     },
     {
       "label": "dbt: docs serve（DAGをブラウザで表示）",
-      "detail": "http://localhost:8080 が開く。停止は Ctrl+C",
+      "detail": "停止は Ctrl+C",
       "type": "shell",
-      "command": "uv run dbt docs generate && uv run dbt docs serve",
+      "command": "dbt docs generate && dbt docs serve",
       "isBackground": true,
       "problemMatcher": []
     },
     {
       "label": "dbt: deps（パッケージ取得）",
       "type": "shell",
-      "command": "uv run dbt deps",
-      "problemMatcher": []
-    },
-    {
-      "label": "setup: 依存インストール（uv sync）",
-      "type": "shell",
-      "command": "uv sync",
-      "options": {
-        "cwd": "${workspaceFolder}"
-      },
+      "command": "dbt deps",
       "problemMatcher": []
     },
     {
