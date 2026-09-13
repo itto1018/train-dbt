@@ -13,3 +13,6 @@ logs/
 
 # macOS
 .DS_Store
+
+# 個人用の学習進捗メモ（各自が自由に書き換えるためコミットしない）
+PROGRESS.md
