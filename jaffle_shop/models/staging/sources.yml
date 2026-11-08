@@ -1,0 +1,46 @@
+version: 2
+
+sources:
+  - name: jaffle_shop
+    description: "アプリ DB から書き出した注文系データ（Parquet）。"
+    config:
+      meta:
+        # dbt-duckdb は external_location があると、テーブルの代わりにこの式を FROM に展開する。
+        # パスは dbt を実行するディレクトリ（jaffle_shop/）からの相対パス。
+        external_location: "read_parquet('data/{name}.parquet')"
+    tables:
+      - name: raw_customers
+        description: "顧客。1行 = 1顧客。"
+        columns:
+          - name: id
+            description: "顧客ID（主キー）"
+            data_tests: [unique, not_null]
+
+      - name: raw_orders
+        description: "注文。1行 = 1注文。"
+        columns:
+          - name: id
+            description: "注文ID（主キー）"
+            data_tests: [unique, not_null]
+          - name: user_id
+            description: "注文した顧客のID"
+            data_tests:
+              - not_null
+              - relationships:
+                  arguments:
+                    to: source('jaffle_shop', 'raw_customers')
+                    field: id
+
+      - name: raw_payments
+        description: "決済。amount はセント単位。"
+        columns:
+          - name: id
+            description: "決済ID（主キー）"
+            data_tests: [unique, not_null]
+          - name: order_id
+            data_tests:
+              - not_null
+              - relationships:
+                  arguments:
+                    to: source('jaffle_shop', 'raw_orders')
+                    field: id

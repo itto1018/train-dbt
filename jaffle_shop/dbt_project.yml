@@ -25,20 +25,3 @@ models:
       +materialized: ephemeral
     marts:
       +materialized: table
-
-# seed の型は推論に任せず明示しておくと事故が減る
-seeds:
-  jaffle_shop:
-    raw_customers:
-      +column_types:
-        id: integer
-    raw_orders:
-      +column_types:
-        id: integer
-        user_id: integer
-        order_date: date
-    raw_payments:
-      +column_types:
-        id: integer
-        order_id: integer
-        amount: integer
