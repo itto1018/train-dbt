@@ -102,7 +102,7 @@ for ループが 4 つの `sum(case when ...)` に展開されていることを
 select
     {{ cents_to_dollars('amount') }} as amount,
     {{ cents_to_dollars('tax', 0) }} as tax
-from {{ ref('raw_payments') }}
+from {{ source('jaffle_shop', 'raw_payments') }}
 ```
 
 - `macros/` 配下に置けば自動的に読み込まれる

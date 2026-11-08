@@ -239,9 +239,10 @@ unit_tests:
   - name: test_stg_customers_full_name
     model: stg_customers
     given:
-      - input: ref('raw_customers')
-        rows:
-          - {id: 1, first_name: 'Taro', last_name: 'Yamada'}
+      - input: source('jaffle_shop', 'raw_customers')
+        format: sql
+        rows: |
+          select 1 as id, 'Taro' as first_name, 'Yamada' as last_name
     expect:
       rows:
         - {customer_id: 1, full_name: 'Taro Yamada'}
@@ -250,6 +251,12 @@ unit_tests:
 ```bash
 dbt test -s test_type:unit
 ```
+
+> 💡 **`format: sql` にしている理由**
+> 入力は普通 `rows: [{id: 1, ...}]` の dict 形式で書きます（後述の境界値テストの例）。
+> dict 形式では dbt が上流の列の型を DB に問い合わせますが、本リポジトリの注文系ソースは
+> `read_parquet(...)` で読むファイルで、テーブルではないので問い合わせに失敗します。
+> `format: sql` で入力を SELECT 文として渡せば、型の問い合わせが不要になります。
 
 ### 何が嬉しいのか
 
@@ -294,7 +301,7 @@ unit_tests:
 - ユニットテストは `dbt build` で**最初に**実行されます（失敗したら何も作らない）
 - `given` に書かない列は NULL 扱いになります
 - `expect` は指定した列だけ比較されます（全列書く必要はない）
-- 上流のモデルが**実在している必要があります**（スキーマ取得のため）
+- 上流のモデルが**実在している必要があります**（スキーマ取得のため）。`format: sql` の入力は例外
 
 ### 🖐 手を動かす
 
@@ -306,9 +313,10 @@ unit_tests:
   - name: test_stg_customers_full_name
     model: stg_customers
     given:
-      - input: ref('raw_customers')
-        rows:
-          - {id: 1, first_name: 'Taro', last_name: 'Yamada'}
+      - input: source('jaffle_shop', 'raw_customers')
+        format: sql
+        rows: |
+          select 1 as id, 'Taro' as first_name, 'Yamada' as last_name
     expect:
       rows:
         - {customer_id: 1, full_name: 'Taro Yamada'}

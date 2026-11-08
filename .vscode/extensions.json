@@ -9,7 +9,7 @@
     // schema.yml / dbt_project.yml の補完・検証（yaml.schemas の設定と対で効く）
     "redhat.vscode-yaml",
 
-    // scripts/generate_seed_data.py の実行・デバッグ用。dbt 本体には不要。
+    // scripts/generate_sample_data.py の実行・デバッグ用。dbt 本体には不要。
     "ms-python.python"
   ],
   "unwantedRecommendations": [

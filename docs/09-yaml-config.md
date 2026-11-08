@@ -47,10 +47,10 @@ models:
 
 seeds:
   jaffle_shop:
-    raw_orders:
+    raw_survey_choices:
       +column_types:
-        id: integer
-        order_date: date
+        choice_value: integer
+        is_missing: boolean
 
 vars:
   start_date: '2026-01-01'
@@ -131,9 +131,9 @@ sources:
       - name: orders
 
 seeds:
-  - name: raw_customers
+  - name: raw_survey_responses
     columns:
-      - name: id
+      - name: response_id
         data_tests: [unique]
 
 snapshots:

@@ -19,11 +19,12 @@ train-dbt/
 ├── train-dbt.code-workspace    # VS Code ワークスペース
 ├── .vscode/                    # 推奨拡張・設定・タスク
 ├── scripts/
-│   └── generate_seed_data.py   # サンプルCSVの生成スクリプト（乱数シード固定）
+│   └── generate_sample_data.py # 注文系サンプルデータ（Parquet）の生成スクリプト（乱数シード固定）
 └── jaffle_shop/                # ★ dbt プロジェクト本体
     ├── dbt_project.yml
     ├── profiles.yml
-    ├── seeds/                  # サンプルデータ（CSV）
+    ├── data/                   # 注文系サンプルデータ（Parquet、source として参照）
+    ├── seeds/                  # アンケートデータ（CSV、seed としてロード）
     ├── models/
     │   ├── staging/
     │   ├── intermediate/
@@ -198,7 +199,8 @@ dbt build
 
 | レイヤ | 作られるもの | 実体 |
 | --- | --- | --- |
-| seeds | `raw_customers` / `raw_orders` / `raw_payments` | table |
+| sources | `raw_customers` / `raw_orders` / `raw_payments` | Parquet ファイル（`data/`）を直接読む |
+| seeds | `raw_survey_responses` / `raw_survey_questions` / `raw_survey_choices` | table |
 | staging | `stg_customers` / `stg_orders` / `stg_payments` | view |
 | intermediate | `int_payments_pivoted_to_orders` | （ephemeral = 実体なし） |
 | marts | `dim_customers` / `fct_orders` | table |
@@ -206,7 +208,7 @@ dbt build
 ステップごとに動きを見たい場合はこちら。
 
 ```bash
-dbt seed    # CSV をテーブルとしてロード
+dbt seed    # アンケートの CSV をテーブルとしてロード
 dbt run     # モデルを構築
 dbt test    # テストを実行
 ```
@@ -255,7 +257,7 @@ code train-dbt.code-workspace
 | **dbt: 選択モデルとその下流を実行** | 編集中のファイルから `dbt build -s <model>+` を実行。開発中の主力 |
 | dbt: lint | v2 で追加された linter（v1 の SQLFluff の代替） |
 | dbt: docs serve | DAGをブラウザ表示 |
-| data: サンプルデータを再生成 | `scripts/generate_seed_data.py` を実行 |
+| data: サンプルデータを再生成 | `scripts/generate_sample_data.py` を実行 |
 
 `.vscode/launch.json` にはデータ生成スクリプトのデバッグ構成も入れてあります（`F5` で起動）。
 
@@ -296,10 +298,25 @@ print(con.sql('show all tables'))
 
 ## 4. 同梱のサンプルデータ
 
-`jaffle_shop/seeds/` にある架空のカフェ「jaffle shop」の EC データです。
-`scripts/generate_seed_data.py` で生成しており、乱数シードを固定しているため誰が何度実行しても同じ内容になります。
+架空のカフェ「jaffle shop」のデータです。出どころの違う2種類があり、取り込み方も違います。
 
-### raw_customers.csv — 100行
+| データ | 形式 | 場所 | dbt での扱い | 想定している出どころ |
+| --- | --- | --- | --- | --- |
+| 注文系（顧客・注文・決済） | Parquet | `jaffle_shop/data/` | source（`source('jaffle_shop', ...)`） | アプリ DB からの書き出し |
+| アンケート | CSV | `jaffle_shop/seeds/` | seed（`ref(...)`） | アンケートツールからのエクスポート |
+
+### 4-1. 注文系データ（Parquet）
+
+`scripts/generate_sample_data.py` で生成しており、乱数シードを固定しているため誰が何度実行しても同じ内容になります。
+列の型は Parquet ファイル自体に保存されています。中身は DuckDB CLI で直接のぞけます。
+
+```bash
+cd jaffle_shop
+duckdb -c "describe select * from 'data/raw_orders.parquet'"
+duckdb -c "select * from 'data/raw_orders.parquet' limit 5"
+```
+
+#### raw_customers.parquet — 100行
 
 | 列 | 型 | 説明 |
 | --- | --- | --- |
@@ -307,7 +324,7 @@ print(con.sql('show all tables'))
 | `first_name` | string | 名 |
 | `last_name` | string | 姓 |
 
-### raw_orders.csv — 200行（2026-01-01 〜 2026-08-20）
+#### raw_orders.parquet — 200行（2026-01-01 〜 2026-08-20）
 
 | 列 | 型 | 説明 |
 | --- | --- | --- |
@@ -316,7 +333,7 @@ print(con.sql('show all tables'))
 | `order_date` | date | 注文日 |
 | `status` | string | `completed` 109 / `shipped` 49 / `placed` 26 / `returned` 8 / `return_pending` 8 |
 
-### raw_payments.csv — 211行
+#### raw_payments.parquet — 211行
 
 | 列 | 型 | 説明 |
 | --- | --- | --- |
@@ -325,7 +342,7 @@ print(con.sql('show all tables'))
 | `payment_method` | string | `credit_card` 106 / `bank_transfer` 51 / `gift_card` 29 / `coupon` 25 |
 | `amount` | integer | **セント単位**の金額。マクロで通貨単位に変換する |
 
-### データに仕込んである学習ポイント
+#### データに仕込んである学習ポイント
 
 意図的に「きれいすぎない」構造にしてあります。
 
@@ -337,20 +354,53 @@ print(con.sql('show all tables'))
 | 返品によるマイナス金額 | 8件 | 単純な `sum()` が意図とズレる。テストで守る対象 |
 | 金額がセント単位 | 全件 | マクロ（`cents_to_dollars`）でロジックを1か所に集約する |
 
-### データを作り直す・増やす
+#### データを作り直す・増やす
 
 ```bash
-# 件数を変えたい場合は scripts/generate_seed_data.py の N_CUSTOMERS / N_ORDERS を編集
-python3 scripts/generate_seed_data.py
-cd jaffle_shop && dbt seed --full-refresh
+# 件数を変えたい場合は scripts/generate_sample_data.py の N_CUSTOMERS / N_ORDERS を編集
+# Parquet の書き出しに DuckDB CLI を使う（brew install duckdb）
+python3 scripts/generate_sample_data.py
+cd jaffle_shop && dbt build
 ```
+
+### 4-2. アンケートデータ（CSV）
+
+購入後の顧客満足度アンケートを、アンケートツール（Qualtrics 風）からエクスポートしたままの形で置いています。
+**まだモデルは作っていません。** staging 層でのクレンジングを自分で書く練習用です。
+
+| ファイル | 行数 | 中身 |
+| --- | --- | --- |
+| `raw_survey_responses.csv` | 320 | 回答。1行 = 1回答で、設問が列に並ぶ横持ち |
+| `raw_survey_questions.csv` | 14 | 設問マスタ（設問コード・設問文・形式・追加されたバージョン） |
+| `raw_survey_choices.csv` | 70 | 選択肢マスタ（コード → ラベル。`is_missing` は集計から外すべきコード） |
+
+`customer_id` / `order_id` は注文系データと同じ ID 体系なので、注文と JOIN できます。
+
+#### データに仕込んである学習ポイント
+
+| 仕込み | 件数 | これで学べること |
+| --- | --- | --- |
+| 社内テスト回答（`distribution_channel = preview`） | 6件 | 集計前に除外する条件を staging で明示する |
+| 途中離脱（`finished = False`） | 38件 | 後半の設問が空。分析対象に含めるかを決める |
+| 同じ注文への二重送信 | 5組 | 数分差の重複。`row_number()` で1件に絞る |
+| 店頭 QR からの匿名回答 | 約200件 | `customer_id` が空。注文と JOIN できない回答がある |
+| 存在しない `customer_id`（0, 1001） | 3件 | `relationships` テストが落ちる。直せない生データへの対処 |
+| Q3（複数選択）がカンマ区切りのコード | 全件 | 文字列の分割と縦持ち化（`unnest(string_split(...))`） |
+| Q4 マトリクスの `6` =「利用していない」 | 73件（Q4_4/Q4_5） | 点数として平均すると誤り。選択肢マスタの `is_missing` で除外 |
+| Q4_5 は 2026-05-01 以降（v2）に追加 | v1 の約160件 | 設問の途中追加。空欄の意味が「未回答」ではない |
+| Q6/Q7 の「回答しない」コード | 一部 | 欠損として扱うべき値 |
+| 自由記述にカンマ・改行・`"`・前後の空白、「特になし」「-」 | 一部 | CSV のクォート処理、`trim` と無意味回答の除外 |
+
+> 💡 型は `dbt_project.yml` で指定していないため、dbt が推論しています。
+> 汚れを残したまま取り込むために全列を `varchar` に固定するのも練習課題の1つです
+> （[docs/06](docs/06-seeds-snapshots.md) を参照）。
 
 ---
 
 ## 5. 同梱モデルの構成
 
 ```
-seeds (CSV)
+sources (Parquet)
   raw_customers ──┐
   raw_orders ─────┤
   raw_payments ───┘
@@ -464,6 +514,7 @@ jaffle_shop:
 | `Invalid key: data_tests` | dbt が 1.8 未満。schema.yml の `data_tests:` を `tests:` に置換する |
 | `Compilation Error: ... depends on a node named ... which was not found` | `ref()` のモデル名タイポ、またはファイル未作成 |
 | `Database Error: table does not exist` | `dbt seed` 未実行。`dbt build` なら seed から実行される |
+| `IO Error: No files found that match the pattern "data/....parquet"` | Parquet のパスは実行ディレクトリからの相対パス。`jaffle_shop/` で dbt を実行する |
 | `Runtime Error: IO Error: Could not set lock on file` | 別プロセスが `dev.duckdb` を掴んでいる。DuckDB CLI やPythonのコネクションを閉じる |
 | VS Code 拡張が有効にならない | ステータスバーに dbt Extension が出るか確認。dbt プロジェクトがワークスペースに含まれている必要がある |
 | 拡張の高度な機能が14日で止まった | 無料の dbt Platform アカウントでサインインすると継続できる。CLI は影響を受けない |

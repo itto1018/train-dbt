@@ -59,6 +59,7 @@ cat target/compiled/jaffle_shop/models/marts/fct_orders.sql
 | --- | --- |
 | `depends on a node named 'x' which was not found` | `ref()` のモデル名タイポ、またはファイル未作成 |
 | `Database Error: table does not exist` | `dbt seed` 未実行。`dbt build` なら seed から走る |
+| `IO Error: No files found that match the pattern "data/....parquet"` | Parquet のパスは実行ディレクトリからの相対パス。`jaffle_shop/` で dbt を実行する |
 | `Compilation Error: ... is undefined` | Jinja 変数・マクロ名のタイポ。v2 はパース時に検出する |
 | `syntax error at or near "limit"` (dbt show) | `dbt show` は内部で `limit 10` を付ける。クエリ側の `limit` を消し、`--limit` フラグを使う |
 | 循環参照 | A が B を、B が A を `ref()` している。DAG に閉路は作れない |

@@ -7,7 +7,7 @@
       "name": "Python: サンプルデータ生成スクリプト",
       "type": "debugpy",
       "request": "launch",
-      "program": "${workspaceFolder}/scripts/generate_seed_data.py",
+      "program": "${workspaceFolder}/scripts/generate_sample_data.py",
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
       "justMyCode": true

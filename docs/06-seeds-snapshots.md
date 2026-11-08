@@ -42,11 +42,10 @@ dbt seed
 seeds:
   jaffle_shop:
     +schema: raw              # 出力先スキーマ
-    raw_orders:
+    raw_survey_choices:
       +column_types:          # 型推論に任せず明示する
-        id: integer
-        user_id: integer
-        order_date: date
+        choice_value: integer
+        is_missing: boolean
 ```
 
 > 💡 **`column_types` は明示することを強く推奨します。**
@@ -73,21 +72,31 @@ dbt seed --full-refresh   # CSV を変更したらこちら
 version: 2
 
 seeds:
-  - name: raw_customers
-    description: "顧客マスタの生データ"
+  - name: raw_survey_responses
+    description: "アンケート回答の生データ"
     columns:
-      - name: id
+      - name: response_id
         data_tests: [unique, not_null]
 ```
 
 ### 🖐 手を動かす
 
+本リポジトリの seed はアンケートデータ（`seeds/raw_survey_*.csv`）です。
+まだ型設定もテストも書いていないので、自分で足してみましょう。
+
 ```bash
 cd jaffle_shop
-cat seeds/schema.yml           # 本リポジトリの seed 定義を読む
 dbt seed --full-refresh
-dbt show --inline "select * from raw_customers limit 5"
+dbt show --inline "select * from {{ ref('raw_survey_responses') }} limit 5"
+
+# 推論された型を確認する（customer_id や Q4_5 は何型になった？）
+duckdb dev.duckdb -c "describe raw_survey_responses"
 ```
+
+1. `dbt_project.yml` で `raw_survey_responses` の全列を `varchar` に固定する
+   （生データの汚れを残したまま取り込み、型変換は staging 層で行うため）
+2. `seeds/schema.yml` を作り、`response_id` に `unique` / `not_null` を張る
+3. `dbt seed --full-refresh && dbt test -s raw_survey_responses` で確認する
 
 ---
 

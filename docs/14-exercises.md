@@ -31,7 +31,7 @@ dbt ls -s "stg_orders+,marts.*"
 <summary>解答のポイント</summary>
 
 - `stg_orders+` … `stg_orders` とその下流（`fct_orders`, `dim_customers` とそれらのテスト）
-- `+dim_customers` … `dim_customers` の上流すべて（seed まで遡る）
+- `+dim_customers` … `dim_customers` の上流すべて（source まで遡る）
 - `marts.*` … marts ディレクトリ配下（**テストも含まれる**）
 - `test_type:singular` … `assert_total_amount_is_positive` のみ
 - カンマは **AND**。「`stg_orders` の下流」かつ「marts 配下」のもの

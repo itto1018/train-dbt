@@ -13,7 +13,7 @@ select
     id as customer_id,
     first_name,
     last_name
-from {{ ref('raw_customers') }}
+from {{ source('jaffle_shop', 'raw_customers') }}
 ```
 
 これだけで `dbt run` すると `create view stg_customers as (...)` が実行されます。
@@ -66,8 +66,8 @@ select * from {{ source('raw', 'orders') }}
 > - `source()` … dbt の**外**から来たテーブル（EL ツールが入れた生データ）
 > - `ref()` … dbt が**作った**もの（モデル、シード、スナップショット）
 >
-> 本リポジトリは seeds で生データを再現しているため `ref('raw_orders')` になっています。
-> 実務では staging 層の入口だけが `source()` を使い、それ以外はすべて `ref()` です。
+> 本リポジトリでも staging 層の入口（`stg_*`）だけが `source()` で、それ以外はすべて `ref()` です。
+> 例外は seed で、アンケートデータ（`raw_survey_*`）は seed なので `ref()` で参照します。
 
 ---
 
@@ -78,7 +78,7 @@ dbt のモデルは長くなりがちなので、CTE で段階を分けるのが
 ```sql
 with source as (
 
-    select * from {{ ref('raw_orders') }}
+    select * from {{ source('jaffle_shop', 'raw_orders') }}
 
 ),
 

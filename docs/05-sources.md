@@ -165,45 +165,48 @@ dbt test -s source:raw        # ソースのテストだけ実行
 
 ## 5.5 本リポジトリでの扱い
 
-本リポジトリは学習用に **seeds で生データを再現**しているため、
-staging 層は `source()` ではなく `ref('raw_orders')` を使っています。
+本リポジトリの注文系データは、アプリ DB から書き出した **Parquet ファイル**
+（`jaffle_shop/data/*.parquet`）という想定です。DWH のテーブルではなくファイルなので、
+`models/staging/sources.yml` で「このソースはファイルを読む」と指定しています。
 
-実務では次のようになります。
+```yaml
+sources:
+  - name: jaffle_shop
+    config:
+      meta:
+        external_location: "read_parquet('data/{name}.parquet')"
+    tables:
+      - name: raw_orders
+```
+
+dbt-duckdb は `external_location` があると、`source()` をテーブル名の代わりに
+この式へ展開します（`{name}` はテーブル名に置き換わる）。
 
 ```
 【実務】  EL ツール → raw.orders (source) → stg_orders → ...
-【本教材】 seeds/raw_orders.csv → raw_orders (seed) → stg_orders → ...
+【本教材】 data/raw_orders.parquet → raw_orders (source) → stg_orders → ...
 ```
+
+> 💡 **Parquet は型を持っている**
+> CSV はただの文字列なので、型は読む側（seed の `column_types` など）が決めます。
+> Parquet は列の型をファイル自体に保存しているため、`order_date` は最初から date 型です。
 
 ### 🖐 手を動かす
 
-seed テーブルをソースとして定義し、`source()` で参照してみましょう。
+ソース定義を読み、`source()` がどう展開されるかを確認しましょう。
 
 ```bash
 cd jaffle_shop
 
-cat > models/staging/_sources.yml <<'YAML'
-version: 2
+cat models/staging/sources.yml
+dbt compile -s stg_orders
+cat target/compiled/jaffle_shop/models/staging/stg_orders.sql   # read_parquet(...) になっている
 
-sources:
-  - name: raw
-    schema: main
-    tables:
-      - name: raw_orders
-YAML
+dbt ls -s source:jaffle_shop+  # ソースの下流が一覧される
+dbt test -s source:jaffle_shop # ソースに張ったテストだけ実行
 
-cat > models/staging/stg_source_demo.sql <<'SQL'
-select * from {{ source('raw', 'raw_orders') }}
-SQL
-
-dbt build -s stg_source_demo
-dbt ls -s source:raw+          # ソースの下流が一覧される
-```
-
-確認したら削除しておいてください。
-
-```bash
-rm models/staging/_sources.yml models/staging/stg_source_demo.sql
+# ファイルを直接のぞく（DuckDB CLI）
+duckdb -c "describe select * from 'data/raw_orders.parquet'"
 ```
 
 ---

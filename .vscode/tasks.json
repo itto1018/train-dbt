@@ -86,9 +86,9 @@
     },
     {
       "label": "data: サンプルデータを再生成",
-      "detail": "scripts/generate_seed_data.py を実行して seeds/*.csv を作り直す",
+      "detail": "scripts/generate_sample_data.py を実行して data/*.parquet を作り直す（要 DuckDB CLI）",
       "type": "shell",
-      "command": "python3 scripts/generate_seed_data.py",
+      "command": "python3 scripts/generate_sample_data.py",
       "options": {
         "cwd": "${workspaceFolder}"
       },

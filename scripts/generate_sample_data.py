@@ -1,14 +1,20 @@
 #!/usr/bin/env python3
-"""学習用のサンプルデータ（seeds/*.csv）を生成する。
+"""学習用のサンプルデータ（jaffle_shop/data/*.parquet）を生成する。
 
 乱数シードを固定しているため、何度実行しても同じデータが出力される。
 件数を変えて試したい場合は N_CUSTOMERS / N_ORDERS を書き換えて再実行する。
 
-    python3 scripts/generate_seed_data.py
+Parquet の書き出しには DuckDB CLI を使う（brew install duckdb）。
+列の型は Parquet ファイル自体に保存されるため、dbt 側で型を指定する必要はない。
+
+    python3 scripts/generate_sample_data.py
 """
 
 import csv
 import random
+import shutil
+import subprocess
+import tempfile
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -19,7 +25,7 @@ N_ORDERS = 200
 START_DATE = date(2026, 1, 1)
 END_DATE = date(2026, 8, 20)
 
-SEEDS_DIR = Path(__file__).resolve().parent.parent / "jaffle_shop" / "seeds"
+DATA_DIR = Path(__file__).resolve().parent.parent / "jaffle_shop" / "data"
 
 SURNAMES = [
     "Sato", "Suzuki", "Takahashi", "Tanaka", "Watanabe", "Ito", "Yamamoto",
@@ -56,18 +62,31 @@ def weighted_choice(rng, pairs):
     return rng.choices(values, weights=weights, k=1)[0]
 
 
-def write_csv(filename, header, rows):
-    path = SEEDS_DIR / filename
-    with path.open("w", newline="", encoding="utf-8") as f:
-        writer = csv.writer(f)
-        writer.writerow(header)
-        writer.writerows(rows)
+def write_parquet(name, columns, rows):
+    """columns は (列名, DuckDB の型) のリスト。一時 CSV を経由して型付きで書き出す。"""
+    path = DATA_DIR / f"{name}.parquet"
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_csv = Path(tmp) / f"{name}.csv"
+        with tmp_csv.open("w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            writer.writerow([c for c, _ in columns])
+            writer.writerows(rows)
+
+        types = ", ".join(f"'{c}': '{t}'" for c, t in columns)
+        sql = (
+            f"copy (select * from read_csv('{tmp_csv}', header = true, columns = {{{types}}})) "
+            f"to '{path}' (format parquet)"
+        )
+        subprocess.run(["duckdb", ":memory:", "-c", sql], check=True)
     print(f"wrote {path.relative_to(path.parents[2])} ({len(rows)} rows)")
 
 
 def main():
+    if shutil.which("duckdb") is None:
+        raise SystemExit("duckdb コマンドが見つかりません。brew install duckdb で導入してください。")
+
     rng = random.Random(SEED)
-    SEEDS_DIR.mkdir(parents=True, exist_ok=True)
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
 
     # --- customers -------------------------------------------------------
     customers = []
@@ -77,7 +96,11 @@ def main():
             rng.choice(GIVEN_NAMES),
             rng.choice(SURNAMES),
         ])
-    write_csv("raw_customers.csv", ["id", "first_name", "last_name"], customers)
+    write_parquet(
+        "raw_customers",
+        [("id", "integer"), ("first_name", "varchar"), ("last_name", "varchar")],
+        customers,
+    )
 
     # --- orders ----------------------------------------------------------
     # 一部の顧客は注文なし（LEFT JOIN の挙動を学べるように）
@@ -97,7 +120,11 @@ def main():
     # order_date でソートし直したうえで id を振り直す（時系列に自然な並びにする）
     for new_id, row in enumerate(orders, start=1):
         row[0] = new_id
-    write_csv("raw_orders.csv", ["id", "user_id", "order_date", "status"], orders)
+    write_parquet(
+        "raw_orders",
+        [("id", "integer"), ("user_id", "integer"), ("order_date", "date"), ("status", "varchar")],
+        orders,
+    )
 
     # --- payments --------------------------------------------------------
     # 金額は「セント（最小通貨単位）」で保持する。
@@ -125,9 +152,9 @@ def main():
                 weighted_choice(rng, PAYMENT_METHODS),
                 amount_cents,
             ])
-    write_csv(
-        "raw_payments.csv",
-        ["id", "order_id", "payment_method", "amount"],
+    write_parquet(
+        "raw_payments",
+        [("id", "integer"), ("order_id", "integer"), ("payment_method", "varchar"), ("amount", "integer")],
         payments,
     )
 

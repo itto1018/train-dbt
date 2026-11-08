@@ -74,7 +74,7 @@ cat target/run/jaffle_shop/models/staging/stg_payments.sql
 ```
 
 `{{ cents_to_dollars('amount') }}` が `round(cast(amount as numeric) / 100, 2)` に、
-`{{ ref('raw_payments') }}` が `"dev"."main"."raw_payments"` に変換されているはずです。
+`{{ source('jaffle_shop', 'raw_payments') }}` が `read_parquet('data/raw_payments.parquet')` に変換されているはずです。
 
 > **これが dbt のデバッグの基本です。**
 > 「なぜか結果がおかしい」ときは、まず `target/compiled/` の SQL を読んでください。
