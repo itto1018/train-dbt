@@ -1,0 +1,15 @@
+question_code,question_text,question_type,added_in_version
+Q1,今回のご注文の総合的な満足度を教えてください。,single_choice,v1
+Q2,Jaffle Shop を友人や知人に勧める可能性はどのくらいありますか？（0〜10）,nps,v1
+Q3,今回ご注文いただいた商品をすべて選んでください。,multi_choice,v1
+Q3_6_TEXT,「その他」を選んだ方は具体的にご記入ください。,free_text,v1
+Q4_1,以下の項目の満足度を教えてください。- 味,matrix,v1
+Q4_2,以下の項目の満足度を教えてください。- 価格,matrix,v1
+Q4_3,以下の項目の満足度を教えてください。- 提供スピード,matrix,v1
+Q4_4,以下の項目の満足度を教えてください。- スタッフの対応,matrix,v1
+Q4_5,以下の項目の満足度を教えてください。- 店内の清潔さ,matrix,v2
+Q5,Jaffle Shop のご利用頻度を教えてください。,single_choice,v1
+Q6,年代を教えてください。,single_choice,v1
+Q7,性別を教えてください。,single_choice,v1
+Q8,その他、ご意見・ご要望があれば自由にご記入ください。,free_text,v1
+Q9,回答内容について、担当者からご連絡してもよろしいですか？,single_choice,v1
